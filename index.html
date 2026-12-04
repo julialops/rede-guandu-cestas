@@ -860,7 +860,10 @@ function renderAdminConfig() {
       for (var i = 0; i < BASKET_TYPES.length; i++) {
         var b = BASKET_TYPES[i];
         h += '<div style="border:1px solid var(--stone-200);border-radius:8px;padding:12px;margin-bottom:10px">' +
-          '<div style="font-family:Anton,sans-serif;text-transform:uppercase;font-size:13px;color:var(--green-800);margin-bottom:8px;letter-spacing:0.03em">' + b.id + '</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+            '<div style="font-family:Anton,sans-serif;text-transform:uppercase;font-size:13px;color:var(--green-800);letter-spacing:0.03em">' + b.id + '</div>' +
+            '<button class="btn btn-danger" style="font-size:11px;padding:2px 8px" data-action="remove-basket" data-basket-id="' + b.id + '">Excluir</button>' +
+          '</div>' +
           '<div class="form-group" style="margin-bottom:8px">' +
             '<label style="font-size:12px">Nome</label>' +
             '<input id="bk-name-' + b.id + '" value="' + b.name.replace(/"/g,'&quot;') + '" style="font-size:13px" />' +
@@ -883,7 +886,10 @@ function renderAdminConfig() {
       }
       return h;
     })() +
-    '<button class="btn btn-primary" data-action="save-baskets" style="margin-top:4px">Salvar cestas</button>' +
+    '<div style="display:flex;gap:8px;margin-top:4px">' +
+      '<button class="btn btn-primary" data-action="save-baskets" style="flex:1">Salvar cestas</button>' +
+      '<button class="btn btn-secondary" data-action="add-basket">+ Nova cesta</button>' +
+    '</div>' +
   '</div>' +
   '<div class="card">' +
     '<h2>Novo Ciclo</h2>' +
@@ -1008,6 +1014,10 @@ document.addEventListener('click', function(e) {
       newCycle(); break;
     case 'save-baskets':
       saveBaskets(); break;
+    case 'add-basket':
+      addBasket(); break;
+    case 'remove-basket':
+      removeBasket(target.getAttribute('data-basket-id')); break;
     case 'change-pin':
       changeAdminPin(); break;
     case 'setup-pin':
@@ -1074,6 +1084,32 @@ function saveBaskets() {
   saveLocal();
   if (state.apiOnline) apiPost({ action: 'updateConfig', key: 'basketTypes', value: JSON.stringify(BASKET_TYPES) });
   render(); showToast('Cestas atualizadas!');
+}
+
+function addBasket() {
+  var name = prompt('Nome da nova cesta:');
+  if (!name) return;
+  var id = name.toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+  if (!id) id = 'cesta_' + Date.now();
+  if (BASKET_TYPES.some(function(b) { return b.id === id; })) { showToast('Já existe uma cesta com esse identificador'); return; }
+  var price = parseFloat(prompt('Preço (R$):', '0')) || 0;
+  var items = parseInt(prompt('Quantidade de itens Cooperflora (0 se livre):', '0')) || 0;
+  var desc = prompt('Descrição curta:', '') || '';
+  BASKET_TYPES.push({ id: id, name: name, items: items, price: price, desc: desc });
+  saveLocal();
+  if (state.apiOnline) apiPost({ action: 'updateConfig', key: 'basketTypes', value: JSON.stringify(BASKET_TYPES) });
+  render(); showToast('Cesta "' + name + '" adicionada!');
+}
+
+function removeBasket(id) {
+  var b = BASKET_TYPES.find(function(x) { return x.id === id; });
+  if (!b) return;
+  if (!confirm('Excluir a cesta "' + b.name + '"?')) return;
+  BASKET_TYPES = BASKET_TYPES.filter(function(x) { return x.id !== id; });
+  if (state.basket === id) { state.basket = ''; state.cart = {}; }
+  saveLocal();
+  if (state.apiOnline) apiPost({ action: 'updateConfig', key: 'basketTypes', value: JSON.stringify(BASKET_TYPES) });
+  render(); showToast('Cesta removida');
 }
 
 function addProducerPrompt() {
