@@ -630,7 +630,21 @@ function submitOrder() {
   state.surpriseBasket = false;
   closeModal();
   render();
-  showToast('Pedido enviado com sucesso!');
+  openModal(
+    '<div style="text-align:center">' +
+      '<div style="font-size:48px;margin-bottom:8px">✅</div>' +
+      '<h2 style="font-family:Anton,sans-serif;text-transform:uppercase;letter-spacing:0.03em;font-weight:400;font-size:22px;color:var(--green-800);margin-bottom:8px">Pedido confirmado!</h2>' +
+      '<p style="font-size:14px;color:var(--stone-600);margin-bottom:16px">Obrigada por apoiar a agroecologia, <strong>' + name + '</strong>!</p>' +
+    '</div>' +
+    '<div style="background:var(--green-50);border-radius:10px;padding:16px;border-left:4px solid var(--green-700)">' +
+      '<h3 style="font-family:Anton,sans-serif;text-transform:uppercase;font-weight:400;font-size:15px;color:var(--green-800);margin-bottom:8px">📍 Local de retirada</h3>' +
+      '<p style="font-size:14px;color:var(--stone-700);line-height:1.6;margin-bottom:4px"><strong>ADUSP — ESALQ/USP</strong></p>' +
+      '<p style="font-size:13px;color:var(--stone-600);line-height:1.6">Av. Carlos Botelho, 1025<br>São Dimas, Piracicaba — SP<br>CEP 13416-145</p>' +
+      '<p style="font-size:14px;color:var(--green-800);font-weight:600;margin-top:8px">🕕 Terças-feiras, das 18h às 20h</p>' +
+      '<a href="https://maps.google.com/?q=Av.+Carlos+Botelho,+1025+-+São+Dimas,+Piracicaba+-+SP,+13416-145" target="_blank" style="display:inline-block;margin-top:10px;padding:8px 14px;background:var(--green-700);color:white;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600">📌 Abrir no Google Maps</a>' +
+    '</div>' +
+    '<button class="btn btn-primary btn-full" data-action="close-modal" style="margin-top:16px;font-family:Anton,sans-serif;text-transform:uppercase;letter-spacing:0.03em;font-weight:400">Fechar</button>'
+  );
 }
 
 
