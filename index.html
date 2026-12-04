@@ -302,6 +302,7 @@ function saveLocal() {
     localStorage.setItem('rg_producers', JSON.stringify(state.producers));
     localStorage.setItem('rg_orders', JSON.stringify(state.orders));
     localStorage.setItem('rg_config', JSON.stringify({ cycleOpen: state.cycleOpen, cycleName: state.cycleName, adminPin: state.adminPin }));
+    localStorage.setItem('rg_baskets', JSON.stringify(BASKET_TYPES));
   } catch(e) {}
 }
 
@@ -313,6 +314,8 @@ function loadLocal() {
     if (p) state.producers = JSON.parse(p);
     if (o) state.orders = JSON.parse(o);
     if (c) { var cfg = JSON.parse(c); state.cycleOpen = cfg.cycleOpen; state.cycleName = cfg.cycleName; state.adminPin = cfg.adminPin || ''; }
+    var bk = localStorage.getItem('rg_baskets');
+    if (bk) { var parsed = JSON.parse(bk); if (parsed && parsed.length) BASKET_TYPES = parsed; }
   } catch(e) {}
 }
 
@@ -850,6 +853,39 @@ function renderAdminConfig() {
     '</div>' +
   '</div>' +
   '<div class="card">' +
+    '<h2>Tipos de Cesta</h2>' +
+    '<p style="font-size:13px;color:var(--stone-500);margin-bottom:12px">Edite nome, valor e descrição das cestas oferecidas.</p>' +
+    (function() {
+      var h = '';
+      for (var i = 0; i < BASKET_TYPES.length; i++) {
+        var b = BASKET_TYPES[i];
+        h += '<div style="border:1px solid var(--stone-200);border-radius:8px;padding:12px;margin-bottom:10px">' +
+          '<div style="font-family:Anton,sans-serif;text-transform:uppercase;font-size:13px;color:var(--green-800);margin-bottom:8px;letter-spacing:0.03em">' + b.id + '</div>' +
+          '<div class="form-group" style="margin-bottom:8px">' +
+            '<label style="font-size:12px">Nome</label>' +
+            '<input id="bk-name-' + b.id + '" value="' + b.name.replace(/"/g,'&quot;') + '" style="font-size:13px" />' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
+            '<div class="form-group" style="margin-bottom:0">' +
+              '<label style="font-size:12px">Preço (R$)</label>' +
+              '<input id="bk-price-' + b.id + '" type="number" step="0.01" value="' + b.price + '" style="font-size:13px" />' +
+            '</div>' +
+            '<div class="form-group" style="margin-bottom:0">' +
+              '<label style="font-size:12px">Itens</label>' +
+              '<input id="bk-items-' + b.id + '" type="number" value="' + b.items + '" style="font-size:13px" />' +
+            '</div>' +
+          '</div>' +
+          '<div class="form-group" style="margin-bottom:0">' +
+            '<label style="font-size:12px">Descrição</label>' +
+            '<input id="bk-desc-' + b.id + '" value="' + b.desc.replace(/"/g,'&quot;') + '" style="font-size:13px" />' +
+          '</div>' +
+        '</div>';
+      }
+      return h;
+    })() +
+    '<button class="btn btn-primary" data-action="save-baskets" style="margin-top:4px">Salvar cestas</button>' +
+  '</div>' +
+  '<div class="card">' +
     '<h2>Novo Ciclo</h2>' +
     '<p style="font-size:13px;color:var(--stone-500);margin-bottom:12px">Limpar todos os pedidos para iniciar um novo ciclo de entregas.</p>' +
     '<button class="btn btn-danger" data-action="new-cycle">Iniciar novo ciclo (apagar pedidos)</button>' +
@@ -970,6 +1006,8 @@ document.addEventListener('click', function(e) {
       toggleCycle(); break;
     case 'new-cycle':
       newCycle(); break;
+    case 'save-baskets':
+      saveBaskets(); break;
     case 'change-pin':
       changeAdminPin(); break;
     case 'setup-pin':
@@ -1019,6 +1057,23 @@ function newCycle() {
   saveLocal();
   if (state.apiOnline) apiPost({ action: 'clearOrders' });
   render(); showToast('Novo ciclo iniciado');
+}
+
+function saveBaskets() {
+  for (var i = 0; i < BASKET_TYPES.length; i++) {
+    var b = BASKET_TYPES[i];
+    var nameEl = document.getElementById('bk-name-' + b.id);
+    var priceEl = document.getElementById('bk-price-' + b.id);
+    var itemsEl = document.getElementById('bk-items-' + b.id);
+    var descEl = document.getElementById('bk-desc-' + b.id);
+    if (nameEl) b.name = nameEl.value.trim() || b.name;
+    if (priceEl) b.price = parseFloat(priceEl.value) || b.price;
+    if (itemsEl) b.items = parseInt(itemsEl.value) || 0;
+    if (descEl) b.desc = descEl.value.trim() || b.desc;
+  }
+  saveLocal();
+  if (state.apiOnline) apiPost({ action: 'updateConfig', key: 'basketTypes', value: JSON.stringify(BASKET_TYPES) });
+  render(); showToast('Cestas atualizadas!');
 }
 
 function addProducerPrompt() {
