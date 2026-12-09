@@ -1004,18 +1004,36 @@ function renderDeliveryDay() {
     var isPaid = !!state.deliveryPaid[o.id];
     var itemsStr = o.items.map(function(it) { return it.name + ' ×' + it.qty; }).join(' · ');
 
-    // Check if any product in this order is missing
+    // Check missing products and calculate adjusted total
     var hasMissing = false;
+    var missingDiscount = 0;
+    var missingItems = [];
     for (var j = 0; j < o.items.length; j++) {
       var pKey = (o.items[j].producer || 'Avulso') + '|' + o.items[j].name;
-      if (state.deliveryProducts[pKey] === 'missing') { hasMissing = true; break; }
+      if (state.deliveryProducts[pKey] === 'missing') {
+        hasMissing = true;
+        var itemTotal = (o.items[j].price || 0) * o.items[j].qty;
+        missingDiscount += itemTotal;
+        missingItems.push(o.items[j].name + ' (−' + fmt(itemTotal) + ')');
+      }
     }
+    var adjustedTotal = o.total - missingDiscount;
+
+    var priceHtml = '';
+    if (hasMissing && missingDiscount > 0) {
+      priceHtml = '<span style="text-decoration:line-through;color:var(--stone-400)">' + fmt(o.total) + '</span> ' +
+        '<span style="color:var(--green-700);font-weight:700">' + fmt(adjustedTotal) + '</span>';
+    } else {
+      priceHtml = fmt(o.total);
+    }
+    var missingInfo = hasMissing && missingItems.length > 0 ? '<div style="font-size:11px;color:var(--red-500);margin-top:2px">Descontos: ' + missingItems.join(', ') + '</div>' : '';
 
     html += '<div class="customer-row" style="' + (isPickedUp && isPaid ? 'opacity:0.6;' : '') + (hasMissing ? 'border-left:3px solid var(--red-500);' : '') + '">' +
       '<div class="cust-info">' +
         '<div class="cust-name">' + o.customerName + (hasMissing ? ' <span style="color:var(--red-500);font-size:11px">⚠️ produto faltou</span>' : '') + '</div>' +
-        '<div class="cust-detail">' + o.customerPhone + ' · ' + (o.basketName || 'Avulso') + ' · ' + fmt(o.total) + '</div>' +
+        '<div class="cust-detail">' + o.customerPhone + ' · ' + (o.basketName || 'Avulso') + ' · ' + priceHtml + '</div>' +
         '<div style="font-size:11px;color:var(--stone-400);margin-top:2px">' + itemsStr + '</div>' +
+        missingInfo +
       '</div>' +
       '<div class="cust-checks">' +
         '<label class="cust-check"><input type="checkbox" ' + (isPickedUp ? 'checked' : '') + ' data-action="delivery-pickup" data-order-id="' + o.id + '" /> Retirou</label>' +
