@@ -297,6 +297,12 @@ function apiPost(body) {
   .catch(function(e) { state.syncing = false; showToast('Erro ao salvar. Dados salvos localmente.'); saveLocal(); return { ok: false }; });
 }
 
+function syncDelivery(key) {
+  if (!state.apiOnline) return;
+  var map = { products: state.deliveryProducts, pickup: state.deliveryPickup, paid: state.deliveryPaid };
+  apiPost({ action: 'updateConfig', key: 'delivery' + key.charAt(0).toUpperCase() + key.slice(1), value: JSON.stringify(map[key]) });
+}
+
 function loadFromApi() {
   try {
     apiGet().then(function(data) {
@@ -306,6 +312,16 @@ function loadFromApi() {
         state.cycleOpen = data.config ? data.config.cycleOpen === 'true' : true;
         state.cycleName = (data.config && data.config.cycleName) ? data.config.cycleName : 'Cestas da Semana';
         state.adminPin = (data.config && data.config.adminPin) ? data.config.adminPin : '';
+        // Load delivery data from API
+        if (data.config && data.config.deliveryProducts) {
+          try { state.deliveryProducts = JSON.parse(data.config.deliveryProducts); } catch(e) { state.deliveryProducts = {}; }
+        }
+        if (data.config && data.config.deliveryPickup) {
+          try { state.deliveryPickup = JSON.parse(data.config.deliveryPickup); } catch(e) { state.deliveryPickup = {}; }
+        }
+        if (data.config && data.config.deliveryPaid) {
+          try { state.deliveryPaid = JSON.parse(data.config.deliveryPaid); } catch(e) { state.deliveryPaid = {}; }
+        }
         state.apiOnline = true;
         saveLocal();
       }
@@ -1192,9 +1208,9 @@ document.addEventListener('click', function(e) {
     case 'delivery-mark-all-paid':
       markAllPaid(); break;
     case 'reset-delivery-products':
-      if (confirm('Limpar toda a conferência de produtos?')) { state.deliveryProducts = {}; saveLocal(); render(); } break;
+      if (confirm('Limpar toda a conferência de produtos?')) { state.deliveryProducts = {}; saveLocal(); syncDelivery('products'); render(); } break;
     case 'reset-delivery-customers':
-      if (confirm('Limpar todo o controle de retirada e pagamento?')) { state.deliveryPickup = {}; state.deliveryPaid = {}; saveLocal(); render(); } break;
+      if (confirm('Limpar todo o controle de retirada e pagamento?')) { state.deliveryPickup = {}; state.deliveryPaid = {}; saveLocal(); syncDelivery('pickup'); syncDelivery('paid'); render(); } break;
     case 'change-pin':
       changeAdminPin(); break;
     case 'setup-pin':
@@ -1241,26 +1257,26 @@ function saveCycleName() {
 function toggleDeliveryProduct(key, status) {
   if (state.deliveryProducts[key] === status) delete state.deliveryProducts[key];
   else state.deliveryProducts[key] = status;
-  saveLocal(); render();
+  saveLocal(); syncDelivery('products'); render();
 }
 
 function toggleDeliveryPickup(orderId) {
   if (state.deliveryPickup[orderId]) delete state.deliveryPickup[orderId];
   else state.deliveryPickup[orderId] = true;
-  saveLocal(); render();
+  saveLocal(); syncDelivery('pickup'); render();
 }
 
 function toggleDeliveryPaid(orderId) {
   if (state.deliveryPaid[orderId]) delete state.deliveryPaid[orderId];
   else state.deliveryPaid[orderId] = true;
-  saveLocal(); render();
+  saveLocal(); syncDelivery('paid'); render();
 }
 
 function markAllPaid() {
   for (var i = 0; i < state.orders.length; i++) {
     state.deliveryPaid[state.orders[i].id] = true;
   }
-  saveLocal(); render(); showToast('Todos marcados como pagos');
+  saveLocal(); syncDelivery('paid'); render(); showToast('Todos marcados como pagos');
 }
 
 function newCycle() {
@@ -1270,7 +1286,12 @@ function newCycle() {
   state.deliveryPickup = {};
   state.deliveryPaid = {};
   saveLocal();
-  if (state.apiOnline) apiPost({ action: 'clearOrders' });
+  if (state.apiOnline) {
+    apiPost({ action: 'clearOrders' });
+    apiPost({ action: 'updateConfig', key: 'deliveryProducts', value: '{}' });
+    apiPost({ action: 'updateConfig', key: 'deliveryPickup', value: '{}' });
+    apiPost({ action: 'updateConfig', key: 'deliveryPaid', value: '{}' });
+  }
   render(); showToast('Novo ciclo iniciado');
 }
 
