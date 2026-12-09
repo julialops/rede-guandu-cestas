@@ -330,6 +330,19 @@ function loadFromApi() {
         if (data.config && data.config.deliveryPaid) {
           try { state.deliveryPaid = JSON.parse(data.config.deliveryPaid); } catch(e) { state.deliveryPaid = {}; }
         }
+        // Load basket types from API config
+        if (data.config && data.config.basketTypes) {
+          try { var bt = JSON.parse(data.config.basketTypes); if (bt && bt.length) BASKET_TYPES = bt; } catch(e) {}
+        }
+        // Coerce product prices to numbers
+        for (var pi = 0; pi < state.producers.length; pi++) {
+          var prods = state.producers[pi].products;
+          if (prods) {
+            for (var pj = 0; pj < prods.length; pj++) {
+              prods[pj].price = Number(prods[pj].price) || 0;
+            }
+          }
+        }
         state.apiOnline = true;
         saveLocal();
       }
@@ -372,7 +385,7 @@ function loadLocal() {
 }
 
 // ===== HELPERS =====
-function fmt(v) { return 'R$ ' + v.toFixed(2).replace('.', ','); }
+function fmt(v) { var n = Number(v); if (isNaN(n)) n = 0; return 'R$ ' + n.toFixed(2).replace('.', ','); }
 
 function getCartTotal() {
   var total = 0;
