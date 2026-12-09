@@ -152,7 +152,10 @@ input, select, textarea { font-family: inherit; }
 .check-row.missing { background: var(--red-50); border-color: var(--red-500); }
 .check-row label { flex: 1; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; }
 .check-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green-700); cursor: pointer; flex-shrink: 0; }
-.check-row .qty-badge { background: var(--green-100); color: var(--green-800); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.check-row .qty-badge { background: var(--green-600); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 10px; white-space: nowrap; }
+.check-row .diff-input { width: 56px; padding: 3px 4px; border: 1px solid var(--stone-300); border-radius: 6px; font-size: 12px; text-align: center; background: #fff; }
+.check-row .diff-input:focus { border-color: var(--green-500); outline: none; }
+.check-row .diff-label { font-size: 10px; color: var(--stone-500); white-space: nowrap; }
 .check-row .missing-badge { background: var(--red-50); color: var(--red-500); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
 .customer-row { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border: 1px solid var(--stone-200); border-radius: var(--radius-sm); background: #f4f7ee; }
 .customer-row .cust-info { flex: 1; min-width: 0; }
@@ -274,6 +277,7 @@ var state = {
   syncing: false,
   apiOnline: false,
   deliveryProducts: {},  // { productKey: 'arrived'|'missing' }
+  deliveryQtyDiff: {},   // { productKey: number } +/- difference
   deliveryPickup: {},    // { orderId: true }
   deliveryPaid: {},      // { orderId: true }
 };
@@ -299,8 +303,9 @@ function apiPost(body) {
 
 function syncDelivery(key) {
   if (!state.apiOnline) return;
-  var map = { products: state.deliveryProducts, pickup: state.deliveryPickup, paid: state.deliveryPaid };
-  apiPost({ action: 'updateConfig', key: 'delivery' + key.charAt(0).toUpperCase() + key.slice(1), value: JSON.stringify(map[key]) });
+  var map = { products: state.deliveryProducts, qtyDiff: state.deliveryQtyDiff, pickup: state.deliveryPickup, paid: state.deliveryPaid };
+  var apiKey = key === 'qtyDiff' ? 'deliveryQtyDiff' : 'delivery' + key.charAt(0).toUpperCase() + key.slice(1);
+  apiPost({ action: 'updateConfig', key: apiKey, value: JSON.stringify(map[key]) });
 }
 
 function loadFromApi() {
@@ -315,6 +320,9 @@ function loadFromApi() {
         // Load delivery data from API
         if (data.config && data.config.deliveryProducts) {
           try { state.deliveryProducts = JSON.parse(data.config.deliveryProducts); } catch(e) { state.deliveryProducts = {}; }
+        }
+        if (data.config && data.config.deliveryQtyDiff) {
+          try { state.deliveryQtyDiff = JSON.parse(data.config.deliveryQtyDiff); } catch(e) { state.deliveryQtyDiff = {}; }
         }
         if (data.config && data.config.deliveryPickup) {
           try { state.deliveryPickup = JSON.parse(data.config.deliveryPickup); } catch(e) { state.deliveryPickup = {}; }
@@ -344,7 +352,7 @@ function saveLocal() {
     localStorage.setItem('rg_orders', JSON.stringify(state.orders));
     localStorage.setItem('rg_config', JSON.stringify({ cycleOpen: state.cycleOpen, cycleName: state.cycleName, adminPin: state.adminPin }));
     localStorage.setItem('rg_baskets', JSON.stringify(BASKET_TYPES));
-    localStorage.setItem('rg_delivery', JSON.stringify({ products: state.deliveryProducts, pickup: state.deliveryPickup, paid: state.deliveryPaid }));
+    localStorage.setItem('rg_delivery', JSON.stringify({ products: state.deliveryProducts, qtyDiff: state.deliveryQtyDiff, pickup: state.deliveryPickup, paid: state.deliveryPaid }));
   } catch(e) {}
 }
 
@@ -359,7 +367,7 @@ function loadLocal() {
     var bk = localStorage.getItem('rg_baskets');
     if (bk) { var parsed = JSON.parse(bk); if (parsed && parsed.length) BASKET_TYPES = parsed; }
     var dl = localStorage.getItem('rg_delivery');
-    if (dl) { var dld = JSON.parse(dl); state.deliveryProducts = dld.products || {}; state.deliveryPickup = dld.pickup || {}; state.deliveryPaid = dld.paid || {}; }
+    if (dl) { var dld = JSON.parse(dl); state.deliveryProducts = dld.products || {}; state.deliveryQtyDiff = dld.qtyDiff || {}; state.deliveryPickup = dld.pickup || {}; state.deliveryPaid = dld.paid || {}; }
   } catch(e) {}
 }
 
@@ -962,12 +970,17 @@ function renderDeliveryDay() {
       var rowClass = isArrived ? 'checked' : (isMissing ? 'missing' : '');
       // Who ordered this product
       var orderDetail = it.orders.map(function(oi) { return oi.customerName + ' ×' + oi.qty; }).join(', ');
+      var diffVal = state.deliveryQtyDiff[it.key];
+      var diffDisplay = (diffVal !== undefined && diffVal !== '' && diffVal !== 0) ? diffVal : '';
+      var diffColor = diffDisplay !== '' ? (Number(diffDisplay) > 0 ? 'color:var(--green-700)' : 'color:var(--red-500)') : '';
       html += '<div class="check-row ' + rowClass + '">' +
         '<label>' +
           '<input type="checkbox" ' + (isArrived ? 'checked' : '') + ' data-action="delivery-product-arrived" data-product-key="' + it.key.replace(/"/g,'&quot;') + '" />' +
           '<span>' + it.name + '</span>' +
         '</label>' +
         '<span class="qty-badge">' + it.totalQty + ' un.</span>' +
+        '<span class="diff-label">+/−</span>' +
+        '<input type="number" class="diff-input" placeholder="0" value="' + diffDisplay + '" style="' + diffColor + '" data-action="delivery-qty-diff" data-product-key="' + it.key.replace(/"/g,'&quot;') + '" />' +
         '<button class="btn ' + (isMissing ? 'btn-danger' : 'btn-secondary') + '" style="font-size:11px;padding:2px 8px" data-action="delivery-product-missing" data-product-key="' + it.key.replace(/"/g,'&quot;') + '">' + (isMissing ? '❌ Faltou' : 'Faltou?') + '</button>' +
       '</div>';
     }
@@ -1208,7 +1221,7 @@ document.addEventListener('click', function(e) {
     case 'delivery-mark-all-paid':
       markAllPaid(); break;
     case 'reset-delivery-products':
-      if (confirm('Limpar toda a conferência de produtos?')) { state.deliveryProducts = {}; saveLocal(); syncDelivery('products'); render(); } break;
+      if (confirm('Limpar toda a conferência de produtos?')) { state.deliveryProducts = {}; state.deliveryQtyDiff = {}; saveLocal(); syncDelivery('products'); syncDelivery('qtyDiff'); render(); } break;
     case 'reset-delivery-customers':
       if (confirm('Limpar todo o controle de retirada e pagamento?')) { state.deliveryPickup = {}; state.deliveryPaid = {}; saveLocal(); syncDelivery('pickup'); syncDelivery('paid'); render(); } break;
     case 'change-pin':
@@ -1219,6 +1232,18 @@ document.addEventListener('click', function(e) {
       checkPin(); break;
     case 'confirm-change-pin':
       confirmChangePin(); break;
+  }
+});
+
+// Delivery qty diff input
+document.addEventListener('change', function(e) {
+  var target = e.target;
+  if (target.getAttribute('data-action') === 'delivery-qty-diff') {
+    var key = target.getAttribute('data-product-key');
+    var val = target.value.trim();
+    if (val === '' || val === '0') { delete state.deliveryQtyDiff[key]; }
+    else { state.deliveryQtyDiff[key] = Number(val); }
+    saveLocal(); syncDelivery('qtyDiff'); render();
   }
 });
 
@@ -1283,12 +1308,14 @@ function newCycle() {
   if (!confirm('Tem certeza? Isso apagará todos os pedidos do ciclo atual.')) return;
   state.orders = [];
   state.deliveryProducts = {};
+  state.deliveryQtyDiff = {};
   state.deliveryPickup = {};
   state.deliveryPaid = {};
   saveLocal();
   if (state.apiOnline) {
     apiPost({ action: 'clearOrders' });
     apiPost({ action: 'updateConfig', key: 'deliveryProducts', value: '{}' });
+    apiPost({ action: 'updateConfig', key: 'deliveryQtyDiff', value: '{}' });
     apiPost({ action: 'updateConfig', key: 'deliveryPickup', value: '{}' });
     apiPost({ action: 'updateConfig', key: 'deliveryPaid', value: '{}' });
   }
